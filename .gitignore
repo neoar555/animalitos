@@ -1,0 +1,26 @@
+# ---- Secretos (nunca al repositorio) ----
+.env
+*.env
+!.env.example
+*.jks
+*.keystore
+local.properties
+
+# ---- Python ----
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# ---- Android Studio / Gradle ----
+.gradle/
+build/
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ---- Sistema ----
+.DS_Store
+Thumbs.db
