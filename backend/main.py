@@ -253,14 +253,15 @@ def sniff_image(data: bytes) -> Optional[tuple]:
     return None
 
 
-def approx(value: Optional[float]) -> Optional[float]:
-    """Ubicacion aproximada: 2 decimales ~ 1 km. Nunca se guarda la posicion exacta."""
-    return None if value is None else round(value, 2)
+def clean_text(value: Optional[str]) -> Optional[str]:
+    """Quita espacios sobrantes; un texto vacio se guarda como NULL."""
+    value = (value or "").strip()
+    return value or None
 
 
 # Campos de una captura + dueno + conteo de "me gusta" (un solo request a la base)
 CAPTURE_SELECT = (
-    "id,nickname,animal_name,animal_type,species,rarity,image_url,lat,lng,"
+    "id,nickname,animal_name,animal_type,species,rarity,image_url,city,state,"
     "status,rejection_reason,created_at,owner:users!user_id(username),reactions(count)"
 )
 
@@ -276,8 +277,8 @@ def shape(row: dict, liked: set) -> dict:
         "species": row.get("species"),
         "rarity": row.get("rarity"),
         "image_url": row["image_url"],
-        "lat": row.get("lat"),
-        "lng": row.get("lng"),
+        "city": row.get("city"),
+        "state": row.get("state"),
         "status": row["status"],
         "rejection_reason": row.get("rejection_reason"),
         "created_at": row["created_at"],
@@ -436,17 +437,17 @@ async def create_capture(
     animal_name: str = Form(..., max_length=40),
     animal_type: AnimalType = Form(...),
     species: Optional[str] = Form(None, max_length=60),
-    lat: Optional[float] = Form(None, ge=-90, le=90),
-    lng: Optional[float] = Form(None, ge=-180, le=180),
+    city: Optional[str] = Form(None, max_length=60),
+    state: Optional[str] = Form(None, max_length=60),
     image: UploadFile = File(...),
     current: dict = Depends(get_current_user),
 ):
     nickname, animal_name = nickname.strip(), animal_name.strip()
-    species = (species or "").strip() or None
+    species = clean_text(species)
+    # Privacidad: NO se usa GPS. El usuario escribe solo ciudad y estado.
+    city, state = clean_text(city), clean_text(state)
     if not nickname or not animal_name:
         raise HTTPException(422, "El apodo y el nombre del animal son obligatorios")
-    if (lat is None) != (lng is None):
-        raise HTTPException(422, "Manda lat y lng juntos, o ninguno")
 
     data = await image.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
@@ -470,8 +471,8 @@ async def create_capture(
                 "species": species,
                 "image_url": image_url,
                 "image_path": path,
-                "lat": approx(lat),
-                "lng": approx(lng),
+                "city": city,
+                "state": state,
             },
         )
     except Exception:
